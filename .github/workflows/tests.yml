@@ -27,3 +27,23 @@ jobs:
 
       - name: Run go test
         run: go test ./...
+
+  css:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install locked frontend dependencies
+        run: npm exec --yes --package=yarn@1.22.22 -- yarn install --frozen-lockfile --non-interactive --ignore-scripts
+      - name: Verify typography uses the patched parser
+        run: |
+          node -e 'const file = require.resolve("postcss-selector-parser/package.json", {paths: [require.resolve("@tailwindcss/typography")]}); if (require(file).version !== "6.1.6") process.exit(1)'
+      - name: Build CSS and check typography output
+        run: |
+          npm exec --yes --package=yarn@1.22.22 -- yarn build:css
+          test -s static/base.css
+          grep -q '\.prose' static/base.css
