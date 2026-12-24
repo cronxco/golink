@@ -2,7 +2,7 @@
   description = "golink - A private shortlink service for tailnets";
 
   inputs = {
-    nixpkgs.url = "nixpkgs/nixpkgs-unstable";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     systems.url = "github:nix-systems/default";
   };
 
@@ -22,7 +22,7 @@
             system = system;
             overlays = [
               (final: prev: {
-                go_1_26 = prev.go_1_26.overrideAttrs (old: {
+                go_1_27 = prev.go_1_27.overrideAttrs (old: {
                   version = goVersion;
                   src = prev.fetchFromGitHub {
                     owner = "tailscale";
@@ -48,11 +48,11 @@
       formatter = eachSystem (pkgs: pkgs.nixpkgs-fmt);
 
       devShells = eachSystem (pkgs: {
-        default = pkgs.mkShell { buildInputs = [ pkgs.go_1_26 ]; };
+        default = pkgs.mkShell { buildInputs = [ pkgs.go_1_27 ]; };
       });
 
       packages = eachSystem (pkgs: {
-        default = pkgs.buildGo126Module {
+        default = pkgs.buildGo127Module {
           pname = "golink";
           version = if (self ? shortRev) then self.shortRev else "dev";
           src = pkgs.nix-gitignore.gitignoreSource [ ] ./.;
