@@ -2,57 +2,51 @@
   description = "golink - A private shortlink service for tailnets";
 
   inputs = {
-    nixpkgs.url = "nixpkgs/nixpkgs-unstable";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     systems.url = "github:nix-systems/default";
   };
 
   outputs =
-    { self
-    , nixpkgs
-    , systems
-    ,
+    {
+      self,
+      nixpkgs,
+      systems,
     }:
     let
-      goVersion = nixpkgs.lib.fileContents ./go.toolchain.version;
-      toolChainRev = nixpkgs.lib.fileContents ./go.toolchain.rev;
-      gitHash = nixpkgs.lib.fileContents ./go.toolchain.rev.sri;
-      eachSystem = f:
-        nixpkgs.lib.genAttrs (import systems) (system:
-          f (import nixpkgs {
-            system = system;
-            overlays = [
-              (final: prev: {
-                go_1_26 = prev.go_1_26.overrideAttrs (old: {
-                  version = goVersion;
-                  src = prev.fetchFromGitHub {
-                    owner = "tailscale";
-                    repo = "go";
-                    rev = toolChainRev;
-                    sha256 = gitHash;
+      goVersion = "1.27.5";
+      goHash = "sha256-cri6xmlmaxpycG8HA7q/iTbzFhg6/UzcR5rbKlmzR3k=";
+      eachSystem =
+        f:
+        nixpkgs.lib.genAttrs (import systems) (
+          system:
+          f (
+            import nixpkgs {
+              inherit system;
+              overlays = [
+                (final: prev: {
+                  go_1_27 = prev.go_1_27.overrideAttrs {
+                    version = goVersion;
+                    src = prev.fetchurl {
+                      url = "https://go.dev/dl/go${goVersion}.src.tar.gz";
+                      hash = goHash;
+                    };
                   };
-                  # Keep tailscale.toolchain.rev embedded in build settings.
-                  # Without this, binaries built with the tailscale_go tag can panic at init.
-                  postPatch =
-                    (old.postPatch or "")
-                    + ''
-                      substituteInPlace src/runtime/debug/mod.go \
-                        --replace-fail "TAILSCALE_GIT_REV_TO_BE_REPLACED_AT_BUILD_TIME" "${toolChainRev}"
-                    '';
-                });
-              })
-            ];
-          }));
+                })
+              ];
+            }
+          )
+        );
       tailscaleRev = self.rev or "";
     in
     {
       formatter = eachSystem (pkgs: pkgs.nixpkgs-fmt);
 
       devShells = eachSystem (pkgs: {
-        default = pkgs.mkShell { buildInputs = [ pkgs.go_1_26 ]; };
+        default = pkgs.mkShell { buildInputs = [ pkgs.go_1_27 ]; };
       });
 
       packages = eachSystem (pkgs: {
-        default = pkgs.buildGo126Module {
+        default = pkgs.buildGo127Module {
           pname = "golink";
           version = if (self ? shortRev) then self.shortRev else "dev";
           src = pkgs.nix-gitignore.gitignoreSource [ ] ./.;
@@ -77,10 +71,11 @@
       };
 
       nixosModules.default =
-        { config
-        , lib
-        , pkgs
-        , ...
+        {
+          config,
+          lib,
+          pkgs,
+          ...
         }:
         let
           cfg = config.services.golink;
@@ -176,11 +171,13 @@
                   args = [
                     "--sqlitedb ${cfg.databaseFile}"
                     "--control-url ${cfg.controlUrl}"
-                  ] ++ optionals cfg.verbose [ "--verbose" ];
+                  ]
+                  ++ optionals cfg.verbose [ "--verbose" ];
                 in
                 ''
                   ${optionalString (cfg.tailscaleAuthKeyFile != null) ''
-                    export TS_AUTHKEY="$(head -n1 ${escapeShellArg cfg.tailscaleAuthKeyFile})"
+                    TS_AUTHKEY="$(head -n1 ${escapeShellArg cfg.tailscaleAuthKeyFile})"
+                    export TS_AUTHKEY
                   ''}
 
                   ${cfg.package}/bin/golink ${concatStringsSep " " args}

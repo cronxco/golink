@@ -10,7 +10,7 @@ on:
       - "release-branch/*"
 
 concurrency:
-  group: ${{ github.workflow }}-$${{ github.head_ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -18,15 +18,29 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - uses: actions/setup-go@v3
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         with:
           go-version-file: go.mod
           cache: true
 
+      - name: Verify Go dependencies
+        run: |
+          go mod tidy
+          go mod verify
+          git diff --exit-code -- go.mod go.sum
+
       - name: Run go test
         run: go test ./...
+
+      - name: Run Go race detector
+        run: go test -race ./...
+
+      - name: Verify Nix vendor hash
+        run: |
+          sh ./update-flake.sh
+          git diff --exit-code -- go.mod.sri
 
   css:
     runs-on: ubuntu-latest
